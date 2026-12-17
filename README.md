@@ -1,0 +1,3 @@
+# Revel Kitchen Inventory
+
+Inventory count, most-ordered quick order and delivery check-in app for Revel Kitchen Brentwood, Maplewood and Kirkwood, in English and Spanish. The item list and order links are encrypted and open with the store PIN, which also picks the location. Staff can flag a wrong item with "Report a problem".
