@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Approve a picture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16181a);--ink:light-dark(#1d1a1b,#f2f0ea);--sub:light-dark(#5a5a5a,#b9b6ae);--line:light-dark(#d9d9d9,#3a3d40);--acc:light-dark(#c80f61,#ff5aa3);--ok:#1f7a43;--head:Oswald,"Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Barlow,system-ui,sans-serif}
+main{max-width:620px;margin:0 auto;padding:max(26px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(40px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));border-top:6px solid var(--acc)}
+.brand{margin:0 0 6px;color:var(--sub);font-weight:600}
+h1{font:700 32px/1.12 var(--head);margin:0 0 6px;text-wrap:balance;overflow-wrap:anywhere}
+.by{margin:0 0 20px;color:var(--sub)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px}figure{margin:0}
+.sq{aspect-ratio:1;background:#fff;color:#666;border:1px solid var(--line);display:grid;place-items:center;text-align:center;font-size:15px;overflow:hidden}.sq img{width:100%;height:100%;object-fit:contain}
+.new .sq{border:3px solid var(--acc)}figcaption{font-weight:700;margin-top:6px;text-align:center}
+.act{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin:24px 0 12px}
+button{font:700 20px/1 var(--head);min-height:56px;border-radius:8px;cursor:pointer;border:2px solid var(--ok);background:var(--ok);color:#fff}
+#no{background:none;border-color:var(--ink);color:var(--ink)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.msg{font-size:19px;font-weight:600;margin:22px 0 0}.small{color:var(--sub);font-size:15px;margin:0}.bad{color:var(--acc);font-weight:600;min-height:24px;margin:10px 0 0}
+</style></head><body>
+<main>
+<p class="brand">Revel Kitchen inventory</p>
+<h1 id="t">Opening the picture…</h1>
+<p class="by" id="by"></p>
+<div id="ask" hidden>
+  <div class="cmp"><figure><div class="sq" id="old">No picture</div><figcaption>Now</figcaption></figure><figure class="new"><div class="sq" id="new"></div><figcaption>New</figcaption></figure></div>
+  <div class="act"><button id="yes" type="button">Approve</button><button id="no" type="button">Deny</button></div>
+  <p class="small" id="scope"></p>
+</div>
+<p class="msg" id="msg" role="status" hidden></p>
+<p class="bad" id="bad" role="alert"></p>
+</main>
+<script>
+(()=>{
+const FEED="1kftSW0Ow0XVILUCrnz8iXbw4xfOmiaLGDMZhoSSSQGU",$=id=>document.getElementById(id);
+const m=/^#([a-z0-9]{12,24})\.([sa])\.([\w-]{43})\.([\w-]{43})$/.exec(location.hash);
+const b64=x=>Uint8Array.from(atob(x.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+let key,D;
+const say=(h,t)=>{$("t").textContent=h;$("msg").hidden=!t;$("msg").textContent=t||""};
+async function row(){
+  const r=await fetch("https://docs.google.com/spreadsheets/d/"+FEED+"/gviz/tq?tqx=out:json&headers=1&sheet=PhotoRequests&tq="+encodeURIComponent("select B,C,D,E where A='"+m[1]+"'")+"&_="+Date.now(),{cache:"no-store"});
+  if(!r.ok)throw 0;const x=await r.text(),j=JSON.parse(x.slice(x.indexOf("{"),x.lastIndexOf("}")+1));if(j.status==="error")throw 0;
+  const w=j.table.rows[0];return w?w.c.map(c=>c?String(c.v):""):null;
+}
+const open=async(a,b)=>JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b64(a.slice(1))},key,b64(b.slice(1)))));
+const pic=(id,u)=>{if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u||"")){const i=new Image();i.alt="";i.src=u;$(id).replaceChildren(i)}};
+function done(d){
+  $("ask").hidden=true;$("bad").textContent="";$("t").textContent=d.item;
+  $("msg").hidden=false;$("msg").textContent=d.st==="Approved"?`Approved by ${d.by}. The new picture is in the inventory app now.`:`Denied by ${d.by}. The picture in the inventory app stays the same.`;
+}
+async function start(){
+  if(!m){say("This link isn't complete","Open it again from the button in the email.");return}
+  try{
+    const w=await row();if(!w){say("This request wasn't found","It may have been removed. Staff can send the picture again from the inventory app.");return}
+    key=await crypto.subtle.importKey("raw",b64(m[4]),"AES-GCM",false,["decrypt"]);D=await open(w[0],w[1]);
+    $("by").textContent=`${D.where} · sent by ${D.who}, ${new Date(D.at).toLocaleString([], {weekday:"short",month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})}`;
+    if(D.st!=="Waiting"){done(D);return}
+    say(D.item);pic("new",D.img);if(w[3])pic("old",(await open(w[2],w[3])).img);
+    $("scope").textContent=D.store==="rk"?"Approving changes it for all three Revel locations.":"Approving changes it in the Motor Town inventory app.";$("ask").hidden=false;
+  }catch(e){say("The picture didn't load","Check your connection and reload this page. If it keeps happening, open it again from the email.")}
+}
+async function decide(d){
+  $("yes").disabled=$("no").disabled=true;const b=$(d==="approve"?"yes":"no"),t=b.textContent;b.textContent="Saving…";$("bad").textContent="";
+  try{
+    await fetch(D.hook,{method:"POST",mode:"no-cors",body:JSON.stringify({act:"decide",rid:m[1],p:m[2],t:m[3],d})});
+    for(let n=0;n<20;n++){await new Promise(r=>setTimeout(r,2000));try{const w=await row(),x=w&&await open(w[0],w[1]);if(x&&x.st!=="Waiting"){done(x);return}}catch(e){}}
+  }catch(e){}
+  b.textContent=t;$("yes").disabled=$("no").disabled=false;$("bad").textContent="Your answer didn't save. Check the connection and tap it again.";
+}
+$("yes").addEventListener("click",()=>decide("approve"));$("no").addEventListener("click",()=>decide("deny"));
+addEventListener("hashchange",()=>location.reload());start();
+})();
+</script>
+</body></html>
